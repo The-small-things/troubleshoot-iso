@@ -73,3 +73,53 @@ class MascotTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BatteryMeterTests(unittest.TestCase):
+    def setUp(self):
+        try:
+            import tkinter as tk
+            self.root = tk.Tk()
+        except Exception as e:  # no tkinter or no display
+            self.skipTest(f"Tk not available: {e}")
+        self.root.withdraw()
+        from troubleshoot.gui import theme as T
+        T.setup(self.root)
+        self.bar = tk.Frame(self.root)
+        self.bar.pack()
+        self.sound = tk.Button(self.bar, text="Sound")
+        self.sound.pack(side="left")
+
+    def tearDown(self):
+        if hasattr(self, "root"):
+            self.root.destroy()
+
+    def meter(self, value):
+        from troubleshoot.gui.battery_meter import BatteryMeter
+        self.value = value
+        m = BatteryMeter(self.bar, "black", read=lambda: self.value)
+        m.after_cancel(m.job)
+        return m
+
+    def test_hidden_without_a_battery(self):
+        m = self.meter(None)
+        self.assertEqual(m.winfo_manager(), "")
+
+    def test_shows_level_before_the_sound_button_and_follows_changes(self):
+        m = self.meter((57, "battery"))
+        self.assertEqual(self.bar.pack_slaves(), [m, self.sound])
+        self.assertEqual(m.label["text"], "57%")
+        self.value = (58, "charging")
+        m.refresh()
+        m.after_cancel(m.job)
+        self.assertEqual(m.label["text"], "58%  charging")
+        self.value = None  # battery removed
+        m.refresh()
+        m.after_cancel(m.job)
+        self.assertEqual(m.winfo_manager(), "")
+
+    def test_colours(self):
+        from troubleshoot.gui import battery_meter as B, theme as T
+        self.assertEqual(B.color_for(9, "battery"), T.BAD)
+        self.assertEqual(B.color_for(25, "battery"), T.WARN)
+        self.assertEqual(B.color_for(9, "charging"), T.GOOD)

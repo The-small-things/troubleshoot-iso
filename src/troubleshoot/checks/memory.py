@@ -48,6 +48,15 @@ def edac_counts() -> tuple[int, int] | None:
 
 def evaluate(rc: int, output: str, size_mb: int, loops: int, edac: tuple[int, int] | None) -> Result:
     text = clean(output)
+    if rc < 0:  # killed by a signal, usually the out-of-memory killer; says nothing about the RAM
+        return Result("memory", NAME, Status.SKIP, "The memory test was stopped before it finished.",
+                      [f"memtester was ended by signal {-rc} after testing part of {size_mb} MB."],
+                      explanation="The test was interrupted, most likely because the computer ran short "
+                                  "of free memory (for example while a game was running). That isn't a "
+                                  "sign of faulty RAM.",
+                      next_steps=["Run the test again without games or apps open.",
+                                  "For a complete test, restart and choose \"Deep memory test\" from the "
+                                  "boot menu."])
     failures = [l.strip() for l in text.splitlines() if "FAILURE" in l]
     details = [f"Tested {size_mb} MB of RAM, {loops} pass(es), with memtester."]
     if edac is not None:
@@ -114,6 +123,13 @@ def run(ctx: Context) -> Result:
     ctx.log("Running: " + " ".join(cmd))
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             start_new_session=True)
+    # If memory runs short (e.g. a big game started), the kernel should end the test, not the
+    # troubleshooter or the game.
+    try:
+        with open(f"/proc/{proc.pid}/oom_score_adj", "w") as f:
+            f.write("1000")
+    except OSError:
+        pass
     chunks: list[bytes] = []
     reader = threading.Thread(target=lambda: chunks.extend(iter(lambda: proc.stdout.read1(4096), b"")),
                               daemon=True)

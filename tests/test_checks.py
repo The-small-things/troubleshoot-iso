@@ -4,6 +4,7 @@ Run with:  python3 -m unittest discover -s tests
 """
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,7 +12,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from troubleshoot import apps, catalog, interactive, report, util  # noqa: E402
-from troubleshoot.checks import battery, bluetooth, cpu, kernel_log, memory, storage  # noqa: E402
+from troubleshoot.checks import battery, bluetooth, cpu, kernel_log, memory, network, storage  # noqa: E402
 from troubleshoot.model import Result, Status  # noqa: E402
 
 STRESS_OK = """stress-ng: info:  [875] dispatching hogs: 2 cpu
@@ -44,6 +45,14 @@ class CpuTests(unittest.TestCase):
     def test_fan_not_spinning_warns(self):
         self.assertIs(cpu.evaluate(0, STRESS_OK, 85.0, 3000, 3500, 0, True, 60).status, Status.WARN)
 
+    def test_power_limited_laptop_is_not_throttling(self):
+        # 1.6 GHz of a 4.7 GHz turbo at a cool 75 °C: the laptop's power limit, not overheating.
+        self.assertIs(cpu.evaluate(0, STRESS_OK, 75.0, 1600, 4700, 0, False, 60).status, Status.PASS)
+
+    def test_interrupted_stress_test_is_not_a_cpu_fault(self):
+        for rc in (-9, 124, 3):
+            self.assertIs(cpu.evaluate(rc, STRESS_OK, 70.0, None, None, 0, False, 60).status, Status.SKIP, rc)
+
 
 class MemoryTests(unittest.TestCase):
     def test_clean_removes_backspace_progress(self):
@@ -62,6 +71,11 @@ class MemoryTests(unittest.TestCase):
         self.assertIs(memory.evaluate(0, out, 1024, 1, None).status, Status.PASS)
         self.assertIs(memory.evaluate(0, out, 1024, 1, (3, 0)).status, Status.WARN)
         self.assertIs(memory.evaluate(0, out, 1024, 1, (0, 1)).status, Status.FAIL)
+
+    def test_killed_memtester_is_not_faulty_ram(self):
+        # A signal gives a negative return code; -9 & 0x06 used to look like "errors found".
+        r = memory.evaluate(-9, "  Stuck Address       : ok\n", 1024, 1, None)
+        self.assertIs(r.status, Status.SKIP)
 
     def test_size(self):
         self.assertEqual(memory.test_size_mb(8 * 1024 * 1024, 0.5, 2048), 2048)
@@ -89,8 +103,20 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(self.ids(ata([(5, 4, 100)])), ["remapped"])
         self.assertEqual(self.ids(ata([(5, 500, 90)])), ["bad_sectors"])
 
-    def test_crc_points_at_cable(self):
-        self.assertEqual(self.ids(ata([(199, 12, 200)])), ["crc"])
+    def test_old_crc_errors_are_only_a_note(self):
+        self.assertEqual(self.ids(ata([(199, 12, 200)])), [])
+        self.assertEqual(storage.crc_count(ata([(199, 12, 200)])), 12)
+        problem, note = storage.crc_verdict(12, None)  # no read test to watch them
+        self.assertIsNone(problem)
+        self.assertIn("lifetime", note)
+        problem, note = storage.crc_verdict(12, 12)  # read test ran, no new ones
+        self.assertIsNone(problem)
+        self.assertIn("none during this test", note)
+        self.assertEqual(storage.crc_verdict(0, None), (None, None))
+
+    def test_rising_or_many_crc_errors_point_at_cable(self):
+        self.assertIn("3 new", storage.crc_verdict(12, 15)[0])
+        self.assertIsNotNone(storage.crc_verdict(500, None)[0])
 
     def test_smart_failed(self):
         self.assertIn("smart_failed", self.ids(ata([], passed=False)))
@@ -115,6 +141,52 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(set(storage.ADVICE), set(storage.SEVERITY))
 
 
+class NvmeTempTests(unittest.TestCase):
+    def test_nvme_in_the_70s_is_normal(self):
+        nv = {"smart_status": {"passed": True}, "temperature": {"current": 74},
+              "nvme_smart_health_information_log": {"critical_warning": 0}}
+        self.assertNotIn("hot", [p for p, _ in storage.analyze_smart(nv, 0)[0]])
+        nv["temperature"]["current"] = 84
+        self.assertIn("hot", [p for p, _ in storage.analyze_smart(nv, 0)[0]])
+
+
+class RetryTests(unittest.TestCase):
+    """Bluetooth and Wi-Fi take a moment to become ready; one failed try isn't a fault."""
+
+    def setUp(self):
+        self.old = util.run
+        self.calls = []
+
+    def tearDown(self):
+        util.run = self.old
+
+    def fake(self, responses):
+        def run(cmd, **kw):
+            self.calls.append(cmd)
+            for key, outs in responses.items():
+                if key in " ".join(cmd):
+                    rc, out = outs.pop(0) if len(outs) > 1 else outs[0]
+                    return subprocess.CompletedProcess(cmd, rc, out, "")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        util.run = run
+
+    def test_bluetooth_powers_on_after_a_retry(self):
+        self.fake({"bluetoothctl show": [(0, "No default controller available"), (0, "Powered: yes")]})
+        self.assertTrue(bluetooth.power_on(wait=0))
+
+    def test_bluetooth_that_never_powers_on(self):
+        self.fake({"bluetoothctl show": [(0, "Powered: no")]})
+        self.assertFalse(bluetooth.power_on(attempts=3, wait=0))
+
+    def test_wifi_scan_waits_out_a_busy_adapter(self):
+        self.fake({"iw dev": [(240, ""), (0, "\tSSID: Home\n\tSSID: Cafe\n")]})
+        self.assertEqual(network.scan_wifi("wlan0", wait=0), 2)
+
+    def test_wifi_scan_falls_back_to_networkmanager(self):
+        self.fake({"iw dev": [(240, "")], "nmcli": [(0, "Home\nCafe\n\nLibrary\n")]})
+        self.assertEqual(network.scan_wifi("wlan0", wait=0), 3)
+
+
 class BatteryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -131,6 +203,19 @@ class BatteryTests(unittest.TestCase):
         for k, v in files.items():
             with open(os.path.join(d, k), "w") as f:
                 f.write(str(v))
+
+    def test_meter_level(self):
+        self.assertIsNone(battery.level())
+        self.make("BAT0", type="Battery", status="Discharging", capacity=41, energy_full=40_000_000,
+                  energy_full_design=50_000_000, energy_now=16_800_000)
+        self.make("AC", type="Mains", online=0)
+        self.assertEqual(battery.level(), (42, "battery"))  # from energy, more precise than capacity
+
+    def test_meter_level_two_batteries_and_charging(self):
+        self.make("BAT0", type="Battery", status="Charging", capacity=50)
+        self.make("BAT1", type="Battery", status="Unknown", capacity=100)
+        self.make("AC", type="Mains", online=1)
+        self.assertEqual(battery.level(), (75, "charging"))
 
     def test_worn_battery_with_energy_values(self):
         self.make("BAT0", type="Battery", status="Discharging", capacity=80, energy_full=25_000_000,
@@ -180,6 +265,25 @@ class KernelLogTests(unittest.TestCase):
         self.assertIs(kernel_log.evaluate("I/O error, dev sr0, sector 0\nBuffer I/O error on dev loop0\n").status,
                       Status.PASS)
 
+    def test_empty_sata_ports_and_optical_drives_are_not_errors(self):
+        boot = ("ata3: SATA link down (SStatus 0 SControl 300)\n"
+                "ata4: COMRESET failed (errno=-16)\n"
+                "ata4: hard resetting link\n"
+                "ata1: SATA link up 6.0 Gbps (SStatus 133 SControl 300)\n"
+                "ata2: SATA link up 1.5 Gbps (SStatus 113 SControl 300)\n"
+                "ata2.00: ATAPI: HL-DT-ST DVDRAM GH24NSD1, LG00, max UDMA/100\n"
+                "ata2.00: failed command: READ 10\n")
+        self.assertIs(kernel_log.evaluate(boot).status, Status.PASS)
+
+    def test_resets_on_a_connected_drive_are_reported(self):
+        log = ("ata1: SATA link up 6.0 Gbps (SStatus 133 SControl 300)\n"
+               "ata1.00: failed command: READ FPDMA QUEUED\n"
+               "ata1: hard resetting link\n"
+               "ata1: SATA link down (SStatus 0 SControl 300)\n")
+        hits = kernel_log.scan(log)
+        self.assertEqual(len(hits["link"]), 2)
+        self.assertEqual(len(hits["disk"]), 1)
+
     def test_every_category_has_advice(self):
         cats = {c for c, _, _ in kernel_log.PATTERNS}
         self.assertEqual(cats, set(kernel_log.ADVICE))
@@ -213,6 +317,12 @@ class InteractiveTests(unittest.TestCase):
         self.assertIs(interactive.audio_result(True, True, True, 0.4, "x").status, Status.PASS)
         self.assertIs(interactive.audio_result(True, False, None, None, "x").status, Status.FAIL)
         self.assertIs(interactive.audio_result(None, None, None, None, "x").status, Status.SKIP)
+
+    def test_audio_summary_only_claims_what_was_tested(self):
+        self.assertEqual(interactive.audio_result(True, True, None, None, "x").summary,
+                         "Speakers work (microphone not tested).")
+        self.assertEqual(interactive.audio_result(None, None, True, 0.3, "x").summary,
+                         "Microphone works (speakers not tested).")
 
 
 class BluetoothTests(unittest.TestCase):
@@ -302,6 +412,8 @@ class ReportTests(unittest.TestCase):
     def test_verdicts(self):
         self.assertIs(report.verdict(self.results())[0], Status.WARN)
         self.assertIs(report.verdict([Result("cpu", "CPU", Status.PASS, "ok")])[0], Status.PASS)
+        nothing = [Result("cpu", "CPU", Status.SKIP, "no"), Result("sysinfo", "System", Status.INFO, "PC")]
+        self.assertEqual(report.verdict(nothing)[:2], (Status.SKIP, "Nothing could be tested"))
         fail = self.results() + [Result("storage", "Storage", Status.FAIL, "bad")]
         status, _, para = report.verdict(fail)
         self.assertIs(status, Status.FAIL)

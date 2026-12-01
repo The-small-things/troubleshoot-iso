@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 
 from .. import util
 from ..model import Context, Result, Status, timed
@@ -93,6 +94,18 @@ def evaluate(adapters_: list[dict], blocked: str | None, powered: bool | None, d
                               "the radio and antenna are working.")
 
 
+def power_on(attempts: int = 6, wait: float = 1.5) -> bool:
+    """Turn the adapter on. Right after bluetoothd starts or the radio is unblocked it isn't ready
+    yet ("No default controller available", "Blocked"), so retry for a few seconds."""
+    for i in range(attempts):
+        util.run(["bluetoothctl", "power", "on"], timeout=15)
+        if "Powered: yes" in util.run(["bluetoothctl", "show"], timeout=10).stdout:
+            return True
+        if i < attempts - 1:
+            time.sleep(wait)
+    return False
+
+
 @timed
 def run(ctx: Context) -> Result:
     laptop = collect_chassis() in ("Laptop", "Tablet")
@@ -117,8 +130,7 @@ def run(ctx: Context) -> Result:
         return evaluate(ads, None, None, None, fw, laptop)
     util.run(["systemctl", "start", "bluetooth.service"], timeout=15)
     ctx.progress(None, "Turning Bluetooth on")
-    util.run(["bluetoothctl", "power", "on"], timeout=15)
-    powered = "Powered: yes" in util.run(["bluetoothctl", "show"], timeout=10).stdout
+    powered = power_on()
     if not powered:
         return evaluate(ads, None, False, None, fw, laptop)
 

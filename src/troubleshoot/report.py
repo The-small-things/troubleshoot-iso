@@ -35,6 +35,10 @@ def verdict(results: list[Result]) -> tuple[Status, str, str]:
         names = ", ".join(r.name for r in warns)
         return (Status.WARN, "Mostly healthy – some things need attention",
                 f"Nothing is broken, but {len(warns)} item(s) show wear or early warning signs ({names}).")
+    if not any(r.status is Status.PASS for r in results):
+        return (Status.SKIP, "Nothing could be tested",
+                "None of the tests could run on this computer, so there's no verdict. Select each test "
+                "to see why.")
     return (Status.PASS, "No hardware problems found",
             "Every test that ran passed. " + GENERIC_HEALTHY_STEPS[0])
 

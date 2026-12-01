@@ -58,6 +58,8 @@ audio files to license. The build pre-renders them to WAV files:
   interfere with the speaker, microphone or keyboard checks. Music pauses while an open-source app
   is running, because those games have their own soundtracks.
 - **Mute:** a **♪ Sound on/off** toggle sits in the top-right corner.
+- **Battery meter:** on laptops, the top-right corner also shows the charge level, whether the charger is
+  connected, and turns amber below 30% and red below 15%.
 
 ### Open-source games and apps
 

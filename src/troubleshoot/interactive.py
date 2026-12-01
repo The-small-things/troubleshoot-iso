@@ -64,7 +64,7 @@ def screen_skipped(reason: str) -> Result:
     return Result("screen", "Screen", Status.SKIP, reason)
 
 
-def keyboard_result(pressed: set[str], all_keys: list[str], user_ok: bool, untested_ok: bool = False) -> Result:
+def keyboard_result(pressed: set[str], all_keys: list[str], user_ok: bool) -> Result:
     missing = [k for k in all_keys if k not in pressed]
     details = [f"{len(pressed & set(all_keys))} of {len(all_keys)} keys registered."]
     if missing:
@@ -170,8 +170,16 @@ def audio_result(left: bool | None, right: bool | None, mic: bool | None, mic_le
         tested = [v for v in (left, right, mic) if v is not None]
         if not tested:
             return Result("audio", "Speakers & microphone", Status.SKIP, "Audio test was skipped.", details)
-        return Result("audio", "Speakers & microphone", Status.PASS, "Speakers and microphone work.", details,
-                      explanation="You heard the test tones on each side and the microphone picked up sound.")
+        speakers = left is not None or right is not None
+        what = ("Speakers and microphone work." if speakers and mic else
+                "Speakers work (microphone not tested)." if speakers else
+                "Microphone works (speakers not tested).")
+        expl = []
+        if speakers:
+            expl.append("You heard the test tones" + (" on each side." if left and right else "."))
+        if mic:
+            expl.append("The microphone picked up sound.")
+        return Result("audio", "Speakers & microphone", Status.PASS, what, details, explanation=" ".join(expl))
     return Result("audio", "Speakers & microphone", Status.FAIL,
                   "Problem: " + "; ".join(problems) + ".", details, " ".join(expl), steps)
 

@@ -56,11 +56,30 @@ LABELS = {
 }
 
 
+_ATA_PORT = re.compile(r"\b(ata\d+)(?:\.\d+)?:")
+
+
 def scan(log: str) -> dict[str, list[str]]:
     hits: dict[str, list[str]] = {}
+    # SATA messages need context. At every boot Linux logs "SATA link down" for each empty port,
+    # and some controllers log COMRESET failures or link resets while probing them; optical
+    # drives (ATAPI) log failed commands when there's no disc. Only count link trouble on a port
+    # that had a working link, and ignore ATA errors from optical drives.
+    linked: set[str] = set()
+    atapi: set[str] = set()
     for line in log.splitlines():
+        port_m = _ATA_PORT.search(line)
+        port = port_m.group(1) if port_m else None
+        if port and "SATA link up" in line:
+            linked.add(port)
+            continue
+        if port and "ATAPI:" in line:
+            atapi.add(port)
+            continue
         for cat, _sev, pat in PATTERNS:
             if re.search(pat, line):
+                if port and cat in ("link", "disk") and (port in atapi or (cat == "link" and port not in linked)):
+                    break
                 hits.setdefault(cat, []).append(line.strip())
                 break
     return hits

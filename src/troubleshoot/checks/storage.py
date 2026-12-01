@@ -33,8 +33,8 @@ ADVICE = {
         ["Make sure your backups are up to date.",
          "Re-run this test in a few weeks; if the number grows, replace the drive."]),
     "crc": (
-        "Data got corrupted on its way between the drive and the motherboard. This is almost always "
-        "the cable or connector, not the drive itself.",
+        "Data got corrupted on its way between the drive and the motherboard, and it's still happening "
+        "(or happened a lot). This is almost always the cable or connector, not the drive itself.",
         ["Reseat or replace the SATA data cable (desktops) or the drive's connector/ribbon (laptops).",
          "If the number keeps rising after replacing the cable, try another SATA port."]),
     "nvme_critical": (
@@ -91,6 +91,32 @@ def _attr(smart: dict, attr_id: int) -> tuple[int, int] | None:
     return None
 
 
+CRC_MANY = 100  # lifetime CRC errors that are worth a warning even without watching them rise
+
+
+def crc_count(smart: dict) -> int | None:
+    a = _attr(smart, 199)
+    return a[0] if a else None
+
+
+def crc_verdict(before: int | None, after: int | None) -> tuple[str | None, str | None]:
+    """(problem, note) for the interface CRC error counter (SMART 199). The counter is a lifetime
+    total: a cable that was loose once, years ago, leaves a number that never goes away. So it's a
+    problem only if it rises during this test (``after`` is the count once the drive was read), or
+    if it's large when there was no read test to watch it."""
+    if not before:
+        return None, None
+    if after is not None:
+        if after > before:
+            return f"{after - before} new interface CRC errors while reading ({after} in total)", None
+        return None, (f"{before} interface CRC errors in the drive's lifetime, none during this test "
+                      "(likely an old cable or connector glitch)")
+    if before >= CRC_MANY:
+        return f"{before} interface CRC errors", None
+    return None, (f"{before} interface CRC errors in the drive's lifetime (often an old cable glitch; "
+                  "the Standard test checks whether new ones appear)")
+
+
 def analyze_smart(smart: dict, rc: int) -> tuple[list[tuple[str, str]], list[str]]:
     """Return (problems as (id, text), informational detail lines)."""
     problems: list[tuple[str, str]] = []
@@ -114,7 +140,6 @@ def analyze_smart(smart: dict, rc: int) -> tuple[list[tuple[str, str]], list[str
     pending = _attr(smart, 197)
     offline_unc = _attr(smart, 198)
     reported_unc = _attr(smart, 187)
-    crc = _attr(smart, 199)
     if pending and pending[0] > 0:
         problems.append(("bad_sectors", f"{pending[0]} sectors waiting to be remapped (unreadable)"))
     if offline_unc and offline_unc[0] > 0:
@@ -124,8 +149,6 @@ def analyze_smart(smart: dict, rc: int) -> tuple[list[tuple[str, str]], list[str
         problems.append((sev, f"{realloc[0]} reallocated (replaced) sectors"))
     if reported_unc and reported_unc[0] > 0:
         problems.append(("remapped", f"{reported_unc[0]} reported uncorrectable errors"))
-    if crc and crc[0] > 0:
-        problems.append(("crc", f"{crc[0]} interface CRC errors"))
     for wear_id in (231, 233, 169, 177, 202):
         wear = _attr(smart, wear_id)
         if wear and 0 < wear[1] <= 10:
@@ -296,6 +319,7 @@ def run(ctx: Context) -> Result:
         else:
             problems, info = analyze_smart(smart, rc)
             found += [(pid, label, text) for pid, text in problems]
+        crc_before = crc_count(smart) if has_smart(smart) else None
         if do_selftest and has_smart(smart):
             problem, msg = run_selftest(ctx, dev, frac, span * 0.7)
             info.append(msg)
@@ -309,6 +333,14 @@ def run(ctx: Context) -> Result:
                 found.append(("read_error", label, msg))
             elif speed is not None and speed < expected_speed(smart, name):
                 found.append(("slow", label, f"slow reads: {speed:.0f} MB/s"))
+        crc_after = None
+        if crc_before and read_mb:  # did reading over the cable produce new errors?
+            crc_after = crc_count(smart_json(dev, "-A")[0])
+        problem, note = crc_verdict(crc_before, crc_after)
+        if problem:
+            found.append(("crc", label, problem))
+        elif note:
+            info.append(note)
         details.append(f"{label}: " + ("; ".join(info) if info else "no extra data"))
     details += skipped
     # Problems first, except those already spelled out in the per-disk lines.

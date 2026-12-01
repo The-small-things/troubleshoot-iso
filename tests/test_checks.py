@@ -89,8 +89,20 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(self.ids(ata([(5, 4, 100)])), ["remapped"])
         self.assertEqual(self.ids(ata([(5, 500, 90)])), ["bad_sectors"])
 
-    def test_crc_points_at_cable(self):
-        self.assertEqual(self.ids(ata([(199, 12, 200)])), ["crc"])
+    def test_old_crc_errors_are_only_a_note(self):
+        self.assertEqual(self.ids(ata([(199, 12, 200)])), [])
+        self.assertEqual(storage.crc_count(ata([(199, 12, 200)])), 12)
+        problem, note = storage.crc_verdict(12, None)  # no read test to watch them
+        self.assertIsNone(problem)
+        self.assertIn("lifetime", note)
+        problem, note = storage.crc_verdict(12, 12)  # read test ran, no new ones
+        self.assertIsNone(problem)
+        self.assertIn("none during this test", note)
+        self.assertEqual(storage.crc_verdict(0, None), (None, None))
+
+    def test_rising_or_many_crc_errors_point_at_cable(self):
+        self.assertIn("3 new", storage.crc_verdict(12, 15)[0])
+        self.assertIsNotNone(storage.crc_verdict(500, None)[0])
 
     def test_smart_failed(self):
         self.assertIn("smart_failed", self.ids(ata([], passed=False)))
@@ -179,6 +191,25 @@ class KernelLogTests(unittest.TestCase):
     def test_cdrom_and_loop_errors_ignored(self):
         self.assertIs(kernel_log.evaluate("I/O error, dev sr0, sector 0\nBuffer I/O error on dev loop0\n").status,
                       Status.PASS)
+
+    def test_empty_sata_ports_and_optical_drives_are_not_errors(self):
+        boot = ("ata3: SATA link down (SStatus 0 SControl 300)\n"
+                "ata4: COMRESET failed (errno=-16)\n"
+                "ata4: hard resetting link\n"
+                "ata1: SATA link up 6.0 Gbps (SStatus 133 SControl 300)\n"
+                "ata2: SATA link up 1.5 Gbps (SStatus 113 SControl 300)\n"
+                "ata2.00: ATAPI: HL-DT-ST DVDRAM GH24NSD1, LG00, max UDMA/100\n"
+                "ata2.00: failed command: READ 10\n")
+        self.assertIs(kernel_log.evaluate(boot).status, Status.PASS)
+
+    def test_resets_on_a_connected_drive_are_reported(self):
+        log = ("ata1: SATA link up 6.0 Gbps (SStatus 133 SControl 300)\n"
+               "ata1.00: failed command: READ FPDMA QUEUED\n"
+               "ata1: hard resetting link\n"
+               "ata1: SATA link down (SStatus 0 SControl 300)\n")
+        hits = kernel_log.scan(log)
+        self.assertEqual(len(hits["link"]), 2)
+        self.assertEqual(len(hits["disk"]), 1)
 
     def test_every_category_has_advice(self):
         cats = {c for c, _, _ in kernel_log.PATTERNS}

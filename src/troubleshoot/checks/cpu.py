@@ -43,6 +43,13 @@ def evaluate(rc: int, output: str, max_temp: float | None, late_freq: float | No
         details.append(f"Thermal throttle events recorded by the CPU: {throttle_events}")
 
     failures = stress_failures(output)
+    if not failures and (rc < 0 or rc in (3, 4, 124)):
+        # Killed, timed out, or a stressor couldn't start (stress-ng exit codes 3/4): no verdict.
+        return Result("cpu", NAME, Status.SKIP, "The processor test couldn't finish.",
+                      details + [f"stress-ng exit code {rc}"],
+                      explanation="The stress test was interrupted or couldn't start its workers. That "
+                                  "isn't a sign of a hardware fault.",
+                      next_steps=["Run the test again without other apps or games open."])
     if rc != 0 or failures:
         details += [f"stress-ng: {l}" for l in failures[:10]] or [f"stress-ng exited with code {rc}"]
         return Result(
@@ -62,7 +69,10 @@ def evaluate(rc: int, output: str, max_temp: float | None, late_freq: float | No
     problems = []
     if max_temp is not None and max_temp >= HOT_C:
         problems.append(f"reached {max_temp:.0f} °C")
-    if late_freq and max_freq and late_freq < THROTTLE_RATIO * max_freq:
+    # Laptops often run well below their top (turbo) speed under full load simply because of their
+    # power limit. Only call it throttling when there's also evidence of heat.
+    hot = (max_temp is not None and max_temp >= HOT_C - 7) or throttle_events > 0
+    if late_freq and max_freq and late_freq < THROTTLE_RATIO * max_freq and hot:
         problems.append(f"slowed down to {100 * late_freq / max_freq:.0f}% of its top speed")
     if hot_fan_zero:
         problems.append("the fan reported 0 RPM while the processor was hot")

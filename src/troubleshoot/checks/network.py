@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 
 from .. import util
 from ..model import Context, Result, Status, timed
@@ -51,13 +52,22 @@ def rfkill_blocked() -> list[str]:
     return blocked
 
 
-def scan_wifi(ifname: str) -> int | None:
+def scan_wifi(ifname: str, wait: float = 3.0) -> int | None:
+    """Number of networks the adapter can see, or None if it can't scan. NetworkManager scans on
+    its own, and while it does `iw scan` fails with "Device or resource busy", so wait between
+    tries and ask NetworkManager as a fallback."""
     util.run(["rfkill", "unblock", "wifi"])
     util.run(["ip", "link", "set", ifname, "up"])
-    for _ in range(3):
+    for i in range(4):
         res = util.run(["iw", "dev", ifname, "scan"], timeout=30)
         if res.returncode == 0:
             return len(set(re.findall(r"^\s*SSID: (.+)$", res.stdout, re.M)))
+        if i < 3:
+            time.sleep(wait)
+    res = util.run(["nmcli", "-t", "-f", "SSID", "dev", "wifi", "list", "ifname", ifname, "--rescan", "yes"],
+                   timeout=40)
+    if res.returncode == 0:
+        return len({line for line in res.stdout.splitlines() if line.strip()})
     return None
 
 

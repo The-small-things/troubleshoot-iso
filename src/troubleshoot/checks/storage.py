@@ -128,7 +128,9 @@ def analyze_smart(smart: dict, rc: int) -> tuple[list[tuple[str, str]], list[str
     temp = smart.get("temperature", {}).get("current")
     if temp is not None:
         info.append(f"temperature {temp} °C")
-        if temp >= 70:
+        # NVMe SSDs routinely sit in the 70s and only start protecting themselves at about 80+ °C.
+        limit = 80 if "nvme_smart_health_information_log" in smart else 70
+        if temp >= limit:
             problems.append(("hot", f"running hot ({temp} °C)"))
 
     status = smart.get("smart_status", {})

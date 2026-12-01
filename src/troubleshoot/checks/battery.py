@@ -140,3 +140,32 @@ def run(ctx: Context) -> Result:
     if acs:
         ac_online = any(util.read(os.path.join(a, "online")) == "1" for a in acs)
     return evaluate([read_battery(b) for b in bats], ac_online)
+
+
+def level() -> tuple[int, str] | None:
+    """(charge %, state) for the on-screen battery meter, or None without a battery. With two
+    batteries the charge is combined. state: "charging", "full", "plugged" (charger in, not
+    charging) or "battery"."""
+    bats, acs = _supplies()
+    if not bats:
+        return None
+    readings = [read_battery(b) for b in bats]
+    if all(b["now_wh"] is not None and b["full_wh"] for b in readings):
+        pct = 100 * sum(b["now_wh"] for b in readings) / sum(b["full_wh"] for b in readings)
+    else:
+        caps = [b["capacity"] for b in readings if b["capacity"] is not None]
+        if not caps:
+            return None
+        pct = sum(caps) / len(caps)
+    pct = max(0, min(100, round(pct)))
+    statuses = {b["status"] for b in readings}
+    ac_online = any(util.read(os.path.join(a, "online")) == "1" for a in acs)
+    if "Charging" in statuses:
+        state = "charging"
+    elif statuses <= {"Full"} or (ac_online and pct >= 99):
+        state = "full"
+    elif ac_online and "Discharging" not in statuses:
+        state = "plugged"
+    else:
+        state = "battery"
+    return pct, state

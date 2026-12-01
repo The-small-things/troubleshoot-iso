@@ -16,6 +16,7 @@ from ..runner import run_one
 from . import theme as T
 from .apps_page import AppsPage, WifiPage
 from .audio import AudioTest
+from .battery_meter import BatteryMeter
 from .keyboard import KeyboardTest
 from .mascot import Bubble, Mascot, Pulse
 from .picker import GamePicker
@@ -39,11 +40,12 @@ CHATTER = {
     "kernel_log": "Checking whether any hardware complained while I was testing…",
 }
 
-VERDICT_FACE = {Status.PASS: "excited", Status.WARN: "thinking", Status.FAIL: "worried"}
+VERDICT_FACE = {Status.PASS: "excited", Status.WARN: "thinking", Status.FAIL: "worried", Status.SKIP: "thinking"}
 VERDICT_LINE = {
     Status.PASS: "Great news – everything I tested looks healthy!",
     Status.WARN: "Mostly good! A few things could use some attention.",
     Status.FAIL: "I found some problems. Don't worry – I'll explain each one and what to do.",
+    Status.SKIP: "Hmm, I couldn't test anything on this computer.",
 }
 
 
@@ -61,10 +63,15 @@ class App:
         self.root.protocol("WM_DELETE_WINDOW", lambda: None)  # only our own buttons may close it
         self.page: tk.Frame | None = None
         self.player = sound.player()
-        self.mute_btn = tk.Button(self.root, font=T.FONTS["small"], command=self.toggle_sound, relief="flat",
+        # Top corner: battery meter (laptops) and the sound toggle.
+        self.topbar = tk.Frame(self.root, bg=T.PANEL_HI)
+        self.mute_btn = tk.Button(self.topbar, font=T.FONTS["small"], command=self.toggle_sound, relief="flat",
                                   bd=0, bg=T.PANEL_HI, fg=T.FG, activebackground=T.ACCENT, takefocus=0,
                                   padx=T.px(0.6), pady=T.px(0.2), cursor="hand2")
         self.update_mute_btn()
+        self.mute_btn.pack(side="left")
+        self.battery = BatteryMeter(self.topbar, T.PANEL_HI,
+                                    pack_opts={"padx": (T.px(0.6), T.px(0.4)), "pady": T.px(0.15)})
         # Keyboard: arrow keys move between options everywhere, Esc goes back.
         for seq, step in (("<Down>", 1), ("<Right>", 1), ("<Up>", -1), ("<Left>", -1)):
             self.root.bind(seq, lambda e, s=step: self.arrow_nav(e, s))
@@ -90,11 +97,11 @@ class App:
         self.player.quiet = isinstance(frame, tuple(INTERACTIVE_PAGES.values()))
         if self.player.quiet:
             self.player.music(None)
-            self.mute_btn.place_forget()
+            self.topbar.place_forget()
         else:
             self.player.music("arcade" if getattr(frame, "is_game", False) else "chill")
-            self.mute_btn.place(relx=1.0, x=-T.px(0.5), y=T.px(0.4), anchor="ne")
-            self.mute_btn.lift()
+            self.topbar.place(relx=1.0, x=-T.px(0.5), y=T.px(0.4), anchor="ne")
+            self.topbar.lift()
 
         self.root.after_idle(self.focus_initial)
 
@@ -349,7 +356,7 @@ class App:
         self.show(ResultsPage(self.root, self))
         status = report.verdict(self.results)[0]
         self.player.music(None)
-        sound.sfx({Status.PASS: "result_pass", Status.WARN: "result_warn"}.get(status, "result_fail"))
+        sound.sfx({Status.PASS: "result_pass", Status.FAIL: "result_fail"}.get(status, "result_warn"))
         self.root.after(1800, lambda: isinstance(self.page, ResultsPage) and self.player.music("chill"))
 
 

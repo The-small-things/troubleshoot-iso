@@ -1,0 +1,10 @@
+# Keep the EFI boot loader at GRUB 2.12-9+deb13u2. With 2.12-9+deb13u4, at least one laptop
+# booting the ISO through Ventoy (normal and memdisk mode) stops with "invalid magic number /
+# you need to load the kernel first"; v1.4.1, built with deb13u2, boots there.
+Package: grub-efi-amd64-signed
+Pin: version 1+2.12+9+deb13u2
+Pin-Priority: 1001
+
+Package: grub-efi-amd64-bin grub-efi-amd64-unsigned grub-common grub2-common grub-efi-amd64 grub-pc-bin
+Pin: version 2.12-9+deb13u2
+Pin-Priority: 1001

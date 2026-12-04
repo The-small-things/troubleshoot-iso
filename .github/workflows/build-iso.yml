@@ -51,6 +51,13 @@ jobs:
             echo "::error::The ISO is over 2 GiB, GitHub's limit for release files. Trim live/config/includes.chroot/usr/share/troubleshoot/apps.list."
             exit 1
           fi
+      - name: Check the EFI boot loader version
+        # GRUB is pinned in live/config/archives/grub-pin.pref.*; make sure the ISO really has it.
+        run: |
+          xorriso -osirrox on -indev dist/*.iso -extract /EFI/boot/grubx64.efi /tmp/grubx64.efi >/dev/null 2>&1
+          ver=$(grep -aoE '2\.12-9\+deb13u[0-9]+' /tmp/grubx64.efi | head -n1)
+          echo "GRUB in the ISO: ${ver:-unknown}"
+          [ "$ver" = "2.12-9+deb13u2" ] || { echo "::error::Expected GRUB 2.12-9+deb13u2 (see grub-pin.pref.chroot)"; exit 1; }
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4

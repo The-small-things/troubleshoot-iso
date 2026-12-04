@@ -509,3 +509,53 @@ class TerminalAppTests(unittest.TestCase):
             self.assertEqual(apps.command_line(apps.App("x", "X", "", "tools"), "/usr/bin/x"), ["/usr/bin/x"])
         finally:
             apps.which = old
+
+
+class FalseAlarmTests(unittest.TestCase):
+    """Log lines and readings that healthy computers produce shouldn't be reported as faults."""
+
+    def test_cpu_hitting_its_temperature_limit_is_only_info(self):
+        r = kernel_log.evaluate("CPU0: Core temperature above threshold, cpu clock throttled (total events = 1)\n")
+        self.assertIs(r.status, Status.INFO)
+        self.assertIs(kernel_log.evaluate("thermal thermal_zone0: critical temperature reached, shutting down\n")
+                      .status, Status.WARN)
+
+    def test_corrected_pcie_errors_are_only_info(self):
+        r = kernel_log.evaluate("pcieport 0000:00:1c.0: AER: Corrected error received: 0000:00:1c.0\n")
+        self.assertIs(r.status, Status.INFO)
+
+    def test_one_usb_enumeration_error_is_info_repeated_ones_warn(self):
+        line = "usb 1-4: device descriptor read/64, error -71\n"
+        self.assertIs(kernel_log.evaluate(line).status, Status.INFO)
+        self.assertIs(kernel_log.evaluate(line * 3).status, Status.WARN)
+        self.assertIs(kernel_log.evaluate("usb usb2-port1: over-current condition\n").status, Status.WARN)
+
+    def test_full_battery_discharging_on_ac_is_not_a_charger_fault(self):
+        full = {"name": "BAT0", "status": "Discharging", "capacity": 99, "cycles": None, "model": "",
+                "full_wh": 50.0, "design_wh": 55.0, "now_wh": 49.5, "power_w": 1.0, "health": 91.0}
+        self.assertIs(battery.evaluate([full], True).status, Status.PASS)
+        half = dict(full, capacity=50, now_wh=25.0)
+        self.assertIs(battery.evaluate([half], True).status, Status.WARN)
+
+
+class OnlineTests(unittest.TestCase):
+    def setUp(self):
+        self.old = util.run
+
+    def tearDown(self):
+        util.run = self.old
+
+    def check(self, state, route=""):
+        def run(cmd, **kw):
+            out = state if "nmcli" in cmd else route
+            return subprocess.CompletedProcess(cmd, 0, out + "\n", "")
+        util.run = run
+        return apps.online()
+
+    def test_captive_portal_opens_the_browser(self):
+        self.assertTrue(self.check("portal"))
+
+    def test_unknown_connectivity_uses_the_default_route(self):
+        self.assertTrue(self.check("unknown", "default via 10.0.2.2 dev ens3"))
+        self.assertFalse(self.check("unknown", ""))
+        self.assertFalse(self.check("none", "default via 10.0.2.2 dev ens3"))

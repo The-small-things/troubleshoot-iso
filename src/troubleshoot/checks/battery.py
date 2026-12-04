@@ -109,7 +109,10 @@ def evaluate(bats: list[dict], ac_online: bool | None) -> Result:
         elif not summary:
             summary = f"Battery health is good ({h:.0f}% of its original capacity)."
 
-        if ac_online and b["status"] == "Discharging":
+        # Some laptops report "Discharging" with the charger in once the battery is (nearly) full,
+        # or run off the battery on purpose to protect it; only a battery with room to charge is
+        # a sign of a charging fault.
+        if ac_online and b["status"] == "Discharging" and (b["capacity"] is None or b["capacity"] < 95):
             status = Status.FAIL if status is Status.FAIL else Status.WARN
             summary = "The charger is connected, but the battery is draining instead of charging."
             explanation.append(

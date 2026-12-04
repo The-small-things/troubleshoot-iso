@@ -47,3 +47,4 @@ class FirefoxPolicyTests(unittest.TestCase):
                 policies = json.load(f)["policies"]
             self.assertEqual(policies["OverrideFirstRunPage"], "")
             self.assertTrue(policies["UserMessaging"]["SkipOnboarding"])
+            self.assertFalse(policies["FirefoxHome"]["SponsoredTopSites"])

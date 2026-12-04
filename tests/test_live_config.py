@@ -37,3 +37,14 @@ class OpenboxConfigTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FirefoxPolicyTests(unittest.TestCase):
+    def test_policies_are_valid_and_skip_first_run_screens(self):
+        import json
+        for rel in ("etc/firefox-esr/policies/policies.json", "usr/lib/firefox-esr/distribution/policies.json"):
+            with open(os.path.join(ROOT, "live", "config", "includes.chroot", rel)) as f:
+                policies = json.load(f)["policies"]
+            self.assertEqual(policies["OverrideFirstRunPage"], "")
+            self.assertTrue(policies["UserMessaging"]["SkipOnboarding"])
+            self.assertFalse(policies["FirefoxHome"]["SponsoredTopSites"])

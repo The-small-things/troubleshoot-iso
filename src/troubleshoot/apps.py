@@ -90,6 +90,11 @@ CATEGORIES = [("rescue", "Data rescue & recovery"), ("repair", "Repair & mainten
               ("creative", "Drawing & painting"), ("tools", "Tools")]
 
 
+def browser() -> App | None:
+    """The installed web browser, if any."""
+    return next(iter(installed("internet")), None)
+
+
 def installed(category: str | None = None) -> list[App]:
     return [a for a in CATALOG if a.installed and (category is None or a.category == category)]
 
@@ -217,7 +222,15 @@ def launch(app: App) -> str | None:
 # --- Wi-Fi via NetworkManager ---------------------------------------------------------------
 
 def online() -> bool:
-    return util.run(["nmcli", "-t", "-f", "CONNECTIVITY", "general"], timeout=10).stdout.strip() == "full"
+    """Is there a network worth opening the browser on? "portal" counts (the browser is how you log
+    in to café/hotel Wi-Fi). Without NetworkManager's connectivity check the state is "unknown", so
+    then a default route is good enough."""
+    state = util.run(["nmcli", "-t", "-f", "CONNECTIVITY", "general"], timeout=10).stdout.strip()
+    if state in ("full", "portal"):
+        return True
+    if state == "none":
+        return False
+    return bool(util.run(["ip", "route", "show", "default"], timeout=10).stdout.strip())
 
 
 def wifi_networks() -> list[dict] | None:

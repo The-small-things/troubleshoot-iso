@@ -88,7 +88,7 @@ class App:
     def show(self, frame: tk.Frame):
         if self.page is not None:
             self.page.destroy()
-        for seq in ("1", "2", "3", "4", "s", "S", "g", "G"):
+        for seq in ("1", "2", "3", "4", "s", "S", "g", "G", "w", "W"):
             self.root.unbind(f"<KeyPress-{seq}>")
         self.page = frame
         frame.pack(fill="both", expand=True)
@@ -214,8 +214,9 @@ class App:
                     side="left", padx=T.px(0.6))
             T.label(head, f"{prof.duration}   [{n}]", "small", T.MUTED, bg=T.PANEL).pack(side="right")
             T.label(text, prof.description, "small", T.MUTED, bg=T.PANEL, wrap=T.px(30)).pack(anchor="w")
-        T.label(right, "Press 1–4 or click (G for games & apps). Nothing on your disks is ever changed. For a deep memory test, "
-                       "restart and pick \"Deep memory test\" in the boot menu.", "small", T.MUTED,
+        T.label(right, "Press 1–4 or click (G for games & apps, W for the web browser). Nothing on your disks is "
+                       "ever changed. For a deep memory test, restart and pick \"Deep memory test\" in the boot "
+                       "menu.", "small", T.MUTED,
                 wrap=T.px(36)).pack(anchor="w", pady=(T.px(0.6), 0))
         self.power_bar(page)  # created last so Tab reaches it after the main options
         self.show(page)
@@ -224,17 +225,34 @@ class App:
             self.root.bind(f"<KeyPress-{n}>", lambda e, p=prof: self.choose(p))
         for k in ("g", "G"):
             self.root.bind(f"<KeyPress-{k}>", lambda e: self.apps_page())
+        if apps.browser():
+            for k in ("w", "W"):
+                self.root.bind(f"<KeyPress-{k}>", lambda e: self.open_browser(self.welcome))
 
     def apps_page(self):
         """Chip's games plus the bundled open-source games and apps (from the welcome screen)."""
-        page = AppsPage(self.root, self.welcome, self.play_builtin, self.wifi_page)
+        page = AppsPage(self.root, self.welcome, self.play_builtin, self.wifi_page,
+                        lambda: self.open_browser(self.apps_page))
         page.back = self.welcome
         self.show(page)
 
-    def wifi_page(self, then=None):
-        page = WifiPage(self.root, self.apps_page, then)
-        page.back = self.apps_page
+    def wifi_page(self, then=None, back=None):
+        back = back or self.apps_page
+        page = WifiPage(self.root, back, then)
+        page.back = back
         self.show(page)
+
+    def open_browser(self, back):
+        """Open the web browser; without a network, offer Wi-Fi first (``back`` is where to return)."""
+        app = apps.browser()
+        if app is None:
+            messagebox.showinfo("Web browser", "No web browser is installed on this system.", parent=self.root)
+        elif not apps.online():
+            self.wifi_page(then=app, back=back)
+        else:
+            err = apps.launch(app)
+            if err:
+                messagebox.showerror("Web browser", err, parent=self.root)
 
     def play_builtin(self, cls):
         page = tk.Frame(self.root, bg=T.BG)
@@ -255,6 +273,9 @@ class App:
             side="right", padx=T.px(0.6))
         T.button(bar, "Exit to command line", self.quit, "secondary", "small").pack(side="left")
         T.button(bar, "Games & apps  (G)", self.apps_page, "primary", "small").pack(side="left", padx=T.px(0.6))
+        if apps.browser():
+            T.button(bar, "Web browser  (W)", lambda: self.open_browser(self.welcome), "secondary",
+                     "small").pack(side="left")
 
     def power(self, action):
         if not messagebox.askyesno("Confirm", "Power off the computer?" if action == "poweroff"
@@ -605,6 +626,9 @@ class ResultsPage(tk.Frame):
         bar.pack(side="bottom", fill="x", padx=T.px(1.5), pady=T.px(1))
         T.button(bar, "Save report to USB drive", self.save).pack(side="left")
         T.button(bar, "Run another test", app.welcome, "secondary").pack(side="left", padx=T.px(1))
+        if apps.browser():  # e.g. to look up a part or a manual from the next steps
+            T.button(bar, "Web browser", lambda: app.open_browser(lambda: app.show(ResultsPage(app.root, app))),
+                     "secondary").pack(side="left")
         T.button(bar, "Power off", lambda: app.power("poweroff"), "secondary").pack(side="right")
         T.button(bar, "Restart", lambda: app.power("reboot"), "secondary").pack(side="right", padx=T.px(1))
         self.saved = T.label(self, "", "small", T.MUTED, wrap=T.px(90))

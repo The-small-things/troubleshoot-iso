@@ -102,7 +102,8 @@ def main() -> None:
     os.makedirs(a.out, exist_ok=True)
     # UEFI: menu, splash, welcome screen, then press G to open the Games & apps page.
     shots = boot(a.iso, a.out, "uefi", [3, 6, 12, 20, 30, 45, 60, 80, 95], actions={70: "sendkey g"})
-    shots += boot(a.iso, a.out, "bios", [3, 30, 60, 90])
+    # BIOS: menu and welcome screen, then press W to check the web browser really opens.
+    shots += boot(a.iso, a.out, "bios", [3, 30, 60, 90, 110, 130], actions={62: "sendkey w"})
     # "Load into RAM" (2nd menu entry): once the app is up, pull out the boot medium and check
     # the system keeps working. The GRUB menu appears ~6 s in (after the firmware), so the keys
     # are sent at 9-10 s; the 8 s shot shows the menu before the selection.

@@ -12,7 +12,7 @@ from .picker import app_specs, builtin_specs, grid
 
 
 class AppsPage(tk.Frame):
-    def __init__(self, master, on_back, on_play_builtin, on_wifi):
+    def __init__(self, master, on_back, on_play_builtin, on_wifi, on_browser=None):
         super().__init__(master, bg=T.BG)
         self.on_wifi = on_wifi
         top = tk.Frame(self, bg=T.BG)
@@ -21,6 +21,8 @@ class AppsPage(tk.Frame):
         Mascot(top, T.px(3), "excited").pack(side="left", padx=(T.px(1), T.px(0.5)))
         T.label(top, "Games & apps", "h1").pack(side="left")
         T.button(top, "Wi-Fi & internet", on_wifi, "secondary", "small").pack(side="right", padx=(0, T.px(7)))
+        if on_browser is not None and apps.browser():
+            T.button(top, "Web browser", on_browser, "secondary", "small").pack(side="right", padx=(0, T.px(0.6)))
         self.status = T.label(self, "Apps open in their own window – close it (✕ at the top right) to come back "
                                     "here. Nothing you do in these apps affects the test results.",
                               "small", T.MUTED, wrap=T.px(80))

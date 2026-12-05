@@ -31,4 +31,6 @@ if [ -d /usr/share/plymouth/themes/spinner ]; then
 	update-initramfs -u -k all
 fi
 
-chmod 0755 /usr/local/bin/troubleshoot /usr/local/bin/troubleshoot-session /usr/local/lib/troubleshoot/xsession
+chmod 0755 /usr/local/bin/troubleshoot /usr/local/bin/troubleshoot-session /usr/local/bin/troubleshoot-show \
+	/usr/local/lib/troubleshoot/xsession /usr/local/lib/troubleshoot/desktop
+chmod 0755 /root/Desktop/*.desktop 2>/dev/null || true  # launchers run without asking

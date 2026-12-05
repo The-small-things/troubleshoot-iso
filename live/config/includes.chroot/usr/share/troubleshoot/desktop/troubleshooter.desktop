@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Back to Chip
+Comment=Back to the Hardware Troubleshooter, where you left it
+Exec=troubleshoot-show
+Icon=/usr/share/troubleshoot/icons/troubleshoot.png
+Terminal=false

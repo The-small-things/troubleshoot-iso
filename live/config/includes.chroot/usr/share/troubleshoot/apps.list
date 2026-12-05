@@ -30,6 +30,11 @@ firefox-esr
 tuxpaint         # without its stamp pictures (dpkg path-exclude in the optional-packages hook)
 drawing
 
+# Desktop mode (src/troubleshoot/desktop.py): taskbar, apps menu, and drives in the file manager
+tint2
+jgmenu
+gvfs
+
 # Tools
 pcmanfm
 mousepad

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Desktop mode (see src/troubleshoot/desktop.py): start or stop the taskbar and desktop icons.
+# Apps opened from the desktop keep running when the troubleshooter comes back.
+log=/var/log/troubleshoot-desktop.log
+case "$1" in
+start)
+	cd /root  # apps started from the taskbar and desktop open in the home folder
+	pcmanfm --desktop --profile troubleshoot >>"$log" 2>&1 &
+	tint2 -c /etc/troubleshoot/tint2rc >>"$log" 2>&1 &
+	;;
+stop)
+	pkill -x tint2
+	pkill -x jgmenu
+	# Turns the desktop off; file manager windows opened from it stay open.
+	pcmanfm --desktop-off --profile troubleshoot >>"$log" 2>&1
+	;;
+*)
+	echo "usage: $0 start|stop" >&2
+	exit 2
+	;;
+esac
+exit 0

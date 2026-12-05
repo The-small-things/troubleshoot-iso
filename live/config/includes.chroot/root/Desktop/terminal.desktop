@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=Command line
+Exec=lxterminal --working-directory=/root
+Icon=lxterminal
+Terminal=false

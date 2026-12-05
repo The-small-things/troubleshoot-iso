@@ -26,6 +26,8 @@ fonts-comfortaa
 python3
 python3-tk
 librsvg2-bin
+# lets GTK apps (the desktop, menus) draw SVG-only icons such as Disks
+librsvg2-common
 
 # --- Test tools ----------------------------------------------------------------
 stress-ng

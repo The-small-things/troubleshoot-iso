@@ -100,8 +100,10 @@ def main() -> None:
     ap.add_argument("--usb-image", help="also boot this USB stick image (BIOS and UEFI)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    # UEFI: menu, splash, welcome screen, then press G to open the Games & apps page.
-    shots = boot(a.iso, a.out, "uefi", [3, 6, 12, 20, 30, 45, 60, 80, 95], actions={70: "sendkey g"})
+    # UEFI: menu, splash, welcome screen, then G for the Games & apps page, then back (Esc) and D for
+    # desktop mode.
+    shots = boot(a.iso, a.out, "uefi", [3, 6, 12, 20, 30, 45, 60, 80, 95, 115],
+                 actions={70: "sendkey g", 98: "sendkey esc", 101: "sendkey d"})
     # BIOS: menu and welcome screen, then press W to check the web browser really opens.
     shots += boot(a.iso, a.out, "bios", [3, 30, 60, 90, 110, 130], actions={62: "sendkey w"})
     # "Load into RAM" (2nd menu entry): once the app is up, pull out the boot medium and check

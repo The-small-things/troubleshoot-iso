@@ -1,0 +1,4 @@
+#!/bin/sh
+# Bring the troubleshooter back from desktop mode (run by the desktop's "Troubleshooter" icon).
+mkdir -p /run/troubleshoot
+touch /run/troubleshoot/show

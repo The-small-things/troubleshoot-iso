@@ -9,7 +9,7 @@ import time
 import tkinter as tk
 from tkinter import messagebox
 
-from .. import apps, catalog, report, sound, util
+from .. import apps, catalog, desktop, report, sound, util
 from ..checks import sysinfo
 from ..model import Context, Result, Status
 from ..runner import run_one
@@ -52,6 +52,8 @@ VERDICT_LINE = {
 class App:
     def __init__(self, fast: bool = False, windowed: bool = False):
         self.fast = fast
+        self.windowed = windowed
+        self.in_desktop = False
         self.root = tk.Tk(className="troubleshoot")
         self.root.title("Hardware Troubleshooter")
         T.setup(self.root)
@@ -88,7 +90,7 @@ class App:
     def show(self, frame: tk.Frame):
         if self.page is not None:
             self.page.destroy()
-        for seq in ("1", "2", "3", "4", "s", "S", "g", "G", "w", "W"):
+        for seq in ("1", "2", "3", "4", "s", "S", "g", "G", "w", "W", "d", "D"):
             self.root.unbind(f"<KeyPress-{seq}>")
         self.page = frame
         frame.pack(fill="both", expand=True)
@@ -214,9 +216,9 @@ class App:
                     side="left", padx=T.px(0.6))
             T.label(head, f"{prof.duration}   [{n}]", "small", T.MUTED, bg=T.PANEL).pack(side="right")
             T.label(text, prof.description, "small", T.MUTED, bg=T.PANEL, wrap=T.px(30)).pack(anchor="w")
-        T.label(right, "Press 1–4 or click (G for games & apps, W for the web browser). Nothing on your disks is "
-                       "ever changed. For a deep memory test, restart and pick \"Deep memory test\" in the boot "
-                       "menu.", "small", T.MUTED,
+        T.label(right, "Press 1–4 or click (G for games & apps, W for the web browser, D for the desktop). "
+                       "The tests never change anything on your disks. For a deep memory test, restart and "
+                       "pick \"Deep memory test\" in the boot menu.", "small", T.MUTED,
                 wrap=T.px(36)).pack(anchor="w", pady=(T.px(0.6), 0))
         self.power_bar(page)  # created last so Tab reaches it after the main options
         self.show(page)
@@ -228,6 +230,9 @@ class App:
         if apps.browser():
             for k in ("w", "W"):
                 self.root.bind(f"<KeyPress-{k}>", lambda e: self.open_browser(self.welcome))
+        if desktop.available():
+            for k in ("d", "D"):
+                self.root.bind(f"<KeyPress-{k}>", lambda e: self.desktop_mode())
 
     def apps_page(self):
         """Chip's games plus the bundled open-source games and apps (from the welcome screen)."""
@@ -241,6 +246,36 @@ class App:
         page = WifiPage(self.root, back, then)
         page.back = back
         self.show(page)
+
+    # --- desktop mode ------------------------------------------------------------------------
+    def desktop_mode(self):
+        """Hide the troubleshooter and show a desktop (taskbar, apps menu, icons). Its
+        "Back to Chip" icon brings this window back with everything as it was."""
+        err = desktop.start()
+        if err:
+            messagebox.showerror("Desktop", err, parent=self.root)
+            return
+        self.player.music(None)
+        self.in_desktop = True
+        self.root.withdraw()
+        self.root.after(500, self.watch_desktop)
+
+    def watch_desktop(self):
+        if desktop.show_requested():
+            self.leave_desktop()
+        else:
+            self.root.after(400, self.watch_desktop)
+
+    def leave_desktop(self):
+        desktop.stop()
+        self.in_desktop = False
+        self.root.deiconify()
+        if not self.windowed:
+            self.root.attributes("-fullscreen", True)
+        self.root.lift()
+        self.root.focus_force()
+        if not self.player.quiet:
+            self.player.music("arcade" if getattr(self.page, "is_game", False) else "chill")
 
     def open_browser(self, back):
         """Open the web browser; without a network, offer Wi-Fi first (``back`` is where to return)."""
@@ -276,6 +311,9 @@ class App:
         if apps.browser():
             T.button(bar, "Web browser  (W)", lambda: self.open_browser(self.welcome), "secondary",
                      "small").pack(side="left")
+        if desktop.available():
+            T.button(bar, "Desktop  (D)", self.desktop_mode, "secondary", "small").pack(side="left",
+                                                                                       padx=T.px(0.6))
 
     def power(self, action):
         if not messagebox.askyesno("Confirm", "Power off the computer?" if action == "poweroff"
@@ -629,6 +667,8 @@ class ResultsPage(tk.Frame):
         if apps.browser():  # e.g. to look up a part or a manual from the next steps
             T.button(bar, "Web browser", lambda: app.open_browser(lambda: app.show(ResultsPage(app.root, app))),
                      "secondary").pack(side="left")
+        if desktop.available():  # e.g. to copy files off a drive before replacing it
+            T.button(bar, "Desktop", app.desktop_mode, "secondary").pack(side="left", padx=T.px(1))
         T.button(bar, "Power off", lambda: app.power("poweroff"), "secondary").pack(side="right")
         T.button(bar, "Restart", lambda: app.power("reboot"), "secondary").pack(side="right", padx=T.px(1))
         self.saved = T.label(self, "", "small", T.MUTED, wrap=T.px(90))

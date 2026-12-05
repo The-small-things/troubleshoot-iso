@@ -233,8 +233,26 @@ def online() -> bool:
     return bool(util.run(["ip", "route", "show", "default"], timeout=10).stdout.strip())
 
 
+def wifi_state() -> str:
+    """Why there may be no networks to show: "ok", "none" (no Wi-Fi adapter), "blocked" (a key,
+    switch or BIOS setting turned the radio off) or "unavailable" (NetworkManager can't use it)."""
+    if any(line.split() == ["wlan", "blocked"]
+           for line in util.run(["rfkill", "-n", "-o", "TYPE,HARD"], timeout=10).stdout.splitlines()):
+        return "blocked"
+    states = [line.split(":", 1)[1] for line in util.run(["nmcli", "-t", "-f", "TYPE,STATE", "device"],
+                                                          timeout=10).stdout.splitlines()
+              if line.startswith("wifi:")]
+    if not states:
+        return "none"
+    if all(st.startswith("unavailable") for st in states):
+        return "unavailable"
+    return "ok"
+
+
 def wifi_networks() -> list[dict] | None:
     """Visible Wi-Fi networks, strongest first; None if NetworkManager isn't running."""
+    util.run(["rfkill", "unblock", "wifi"], timeout=10)  # a software block, e.g. left on by another OS
+    util.run(["nmcli", "radio", "wifi", "on"], timeout=10)
     res = util.run(["nmcli", "-t", "-e", "yes", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list",
                     "--rescan", "yes"], timeout=30)
     if res.returncode != 0:

@@ -37,6 +37,8 @@ nvme-cli
 lm-sensors
 iw
 network-manager
+# NetworkManager needs it for Wi-Fi (only "recommended", and the ISO skips recommends)
+wpasupplicant
 rfkill
 wireless-regdb
 alsa-utils

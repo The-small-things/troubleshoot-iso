@@ -48,3 +48,44 @@ class FirefoxPolicyTests(unittest.TestCase):
             self.assertEqual(policies["OverrideFirstRunPage"], "")
             self.assertTrue(policies["UserMessaging"]["SkipOnboarding"])
             self.assertFalse(policies["FirefoxHome"]["SponsoredTopSites"])
+
+
+class DesktopModeConfigTests(unittest.TestCase):
+    INC = os.path.join(ROOT, "live", "config", "includes.chroot")
+
+    def entries(self, folder):
+        import configparser
+        out = {}
+        for name in sorted(os.listdir(folder)):
+            cp = configparser.ConfigParser(interpolation=None)
+            cp.read(os.path.join(folder, name))
+            out[name] = cp["Desktop Entry"]
+        return out
+
+    def test_taskbar_launchers_exist(self):
+        with open(os.path.join(self.INC, "etc", "troubleshoot", "tint2rc")) as f:
+            items = [l.split("=", 1)[1].strip() for l in f if l.startswith("launcher_item_app")]
+        self.assertTrue(items)
+        for path in items:
+            if path.startswith("/usr/share/troubleshoot/"):
+                self.assertTrue(os.path.exists(os.path.join(self.INC, path.lstrip("/"))), path)
+
+    def test_launchers_have_commands_and_our_icons_exist(self):
+        for folder in (os.path.join(self.INC, "usr", "share", "troubleshoot", "desktop"),
+                       os.path.join(self.INC, "root", "Desktop")):
+            for name, e in self.entries(folder).items():
+                self.assertTrue(e.get("Exec"), name)
+                icon = e.get("Icon", "")
+                if icon.startswith("/"):
+                    self.assertTrue(os.path.exists(os.path.join(self.INC, icon.lstrip("/"))), (name, icon))
+
+    def test_way_back_is_on_the_desktop_and_taskbar(self):
+        for folder in (os.path.join(self.INC, "usr", "share", "troubleshoot", "desktop"),
+                       os.path.join(self.INC, "root", "Desktop")):
+            self.assertEqual(self.entries(folder)["troubleshooter.desktop"]["Exec"], "troubleshoot-show")
+
+    def test_desktop_launchers_are_executable(self):
+        # pcmanfm runs launchers on a double click only if they're executable (quick_exec).
+        folder = os.path.join(self.INC, "root", "Desktop")
+        for name in os.listdir(folder):
+            self.assertTrue(os.access(os.path.join(folder, name), os.X_OK), name)

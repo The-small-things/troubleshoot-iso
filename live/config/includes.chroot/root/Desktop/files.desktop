@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Browse files and drives
+Exec=pcmanfm /root
+Icon=/usr/share/troubleshoot/icons/pcmanfm.png
+Terminal=false

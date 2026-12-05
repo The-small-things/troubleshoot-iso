@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=GParted
+Comment=View, resize and repair partitions
+Exec=gparted
+Icon=gparted
+Terminal=false

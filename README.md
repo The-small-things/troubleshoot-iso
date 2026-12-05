@@ -61,6 +61,15 @@ audio files to license. The build pre-renders them to WAV files:
 - **Battery meter:** on laptops, the top-right corner also shows the charge level, whether the charger is
   connected, and turns amber below 30% and red below 15%.
 
+### Desktop mode
+
+**Desktop** (on the welcome screen or the results page, or press **D**) hides the troubleshooter
+and opens a simple desktop: icons for Files, Terminal, Web browser, Text Editor, Disks and GParted,
+and a taskbar with an **All apps** menu, open windows, battery and clock. The file manager shows
+the computer's drives, so you can copy files off one before it's repaired or replaced. To go
+back, click **Chip** in the taskbar or **Back to Chip** on the desktop: the troubleshooter returns
+exactly where you left it, test results included. Apps you opened stay open.
+
 ### Open-source games and apps
 
 **Games & apps** (on the welcome screen, or press **G**) also has real open-source software.
@@ -179,6 +188,7 @@ src/troubleshoot/          the Python app (stdlib + Tkinter only)
   gui/                     full-screen Tk interface: test pages, mascot, arcade (games.py, games3d.py)
   text_ui.py               text-mode fallback
   report.py                verdict, text/HTML report, saving to USB
+  desktop.py               desktop mode (taskbar config: live/config/includes.chroot/etc/troubleshoot/tint2rc)
   bootstick.py             saving onto the troubleshooter's own stick (adds a REPORTS partition)
   catalog.py               test list and the Quick/Standard/Full/Custom profiles
 live/                      Debian live-build configuration (packages, autologin, X session)

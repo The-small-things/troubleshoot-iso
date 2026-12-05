@@ -1,0 +1,21 @@
+# "All apps" menu on the desktop-mode taskbar: every installed app, grouped by category.
+csv_cmd = apps
+position_mode = pointer
+menu_width = 280
+menu_padding_top = 6
+menu_padding_bottom = 6
+menu_radius = 8
+menu_border = 1
+item_height = 32
+item_radius = 6
+font = DejaVu Sans 11
+icon_size = 24
+icon_theme = Adwaita
+color_menu_bg = #0f172a 100
+color_menu_border = #334155 100
+color_norm_bg = #0f172a 0
+color_norm_fg = #f1f5f9 100
+color_sel_bg = #3b82f6 100
+color_sel_fg = #ffffff 100
+color_sep_fg = #334155 100
+color_title_fg = #94a3b8 100

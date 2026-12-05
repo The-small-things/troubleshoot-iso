@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Disks
+Comment=See and benchmark drives
+Exec=gnome-disks
+Icon=org.gnome.DiskUtility
+Terminal=false

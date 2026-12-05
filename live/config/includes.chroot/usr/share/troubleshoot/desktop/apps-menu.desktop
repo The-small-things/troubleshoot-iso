@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=All apps
+Comment=Every app on this system
+Exec=jgmenu --config-file=/etc/troubleshoot/jgmenurc
+Icon=/usr/share/troubleshoot/icons/apps-menu.png
+Terminal=false

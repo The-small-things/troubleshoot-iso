@@ -222,6 +222,39 @@ def app_icon(name: str, out_dir: str, px: int = 64) -> None:
     img.resize((px, px), Image.LANCZOS).save(os.path.join(out_dir, f"{name}.png"), optimize=True)
 
 
+def desktop_assets(out_dir: str, wallpaper_path: str) -> None:
+    """Desktop mode: the Troubleshooter and All apps launcher icons, and the wallpaper."""
+    S = 64 * SS
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    draw_chip(ImageDraw.Draw(img), 0, 0, S)
+    img.resize((64, 64), Image.LANCZOS).save(os.path.join(out_dir, "troubleshoot.png"), optimize=True)
+
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0, 0, S - 1, S - 1), S * 0.22, fill=ACCENT)
+    cell, gap = S * 0.18, S * 0.07
+    x0 = (S - 3 * cell - 2 * gap) / 2
+    for i in range(3):
+        for j in range(3):
+            x, y = x0 + i * (cell + gap), x0 + j * (cell + gap)
+            d.rounded_rectangle((x, y, x + cell, y + cell), S * 0.04, fill=(255, 255, 255))
+    img.resize((64, 64), Image.LANCZOS).save(os.path.join(out_dir, "apps-menu.png"), optimize=True)
+
+    # Everything centred, so "crop" mode on 4:3, 16:10 or 16:9 screens keeps it all in view.
+    W, H = 1920, 1080
+    big = gradient(W * SS // 2, H * SS // 2)
+    d = ImageDraw.Draw(big)
+    k = SS // 2
+    pulse(d, 0, 760 * k, W * k, 90 * k, (37, 99, 235), 2 * k)
+    draw_chip(d, (W / 2 - 150) * k, 250 * k, 300 * k)
+    for text, f, y, color in (("Desktop mode", font(TITLE_FONT, 46 * k), 600, (241, 245, 249)),
+                              ("To go back, click Chip in the taskbar or \"Back to Chip\" on the desktop.",
+                               font(BODY_FONT, 22 * k), 672, MUTED)):
+        tw = d.textlength(text, font=f)
+        d.text(((W * k - tw) / 2, y * k), text, font=f, fill=color)
+    big.resize((W, H), Image.LANCZOS).save(wallpaper_path, optimize=True)
+
+
 def grub_fonts(out_dir: str) -> None:
     if not shutil.which("grub-mkfont"):
         sys.exit("grub-mkfont not found: apt-get install grub-common")
@@ -254,6 +287,7 @@ def main() -> None:
         icon(name, icons_dir)
     for name in APP_ICON_COLORS:
         app_icon(name, APP_ICONS)
+    desktop_assets(APP_ICONS, os.path.join(os.path.dirname(APP_ICONS), "wallpaper.png"))
     grub_fonts(grub_dir)
 
     # Plymouth boot splash: Chip with the title underneath, on a transparent background.

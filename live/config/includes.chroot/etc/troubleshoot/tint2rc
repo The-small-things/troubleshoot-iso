@@ -1,0 +1,125 @@
+# Taskbar for desktop mode (see src/troubleshoot/desktop.py), in the troubleshooter's colours.
+
+# Background 1: panel
+rounded = 0
+border_width = 0
+background_color = #0f172a 96
+border_color = #000000 0
+background_color_hover = #0f172a 96
+border_color_hover = #000000 0
+
+# Background 2: active task, tooltips
+rounded = 6
+border_width = 0
+background_color = #3b82f6 100
+border_color = #000000 0
+background_color_hover = #60a5fa 100
+border_color_hover = #000000 0
+
+# Background 3: other tasks
+rounded = 6
+border_width = 0
+background_color = #1e293b 100
+border_color = #000000 0
+background_color_hover = #334155 100
+border_color_hover = #000000 0
+
+# Background 4: launcher icons
+rounded = 6
+border_width = 0
+background_color = #000000 0
+border_color = #000000 0
+background_color_hover = #334155 100
+border_color_hover = #000000 0
+
+# Panel: launchers, open windows, tray, battery, clock
+panel_items = LTSBC
+panel_size = 100% 46
+panel_margin = 0 0
+panel_padding = 8 4 10
+panel_background_id = 1
+panel_position = bottom center horizontal
+panel_layer = top
+panel_monitor = all
+autohide = 0
+strut_policy = follow_size
+wm_menu = 0
+panel_dock = 0
+mouse_effects = 1
+font_shadow = 0
+
+launcher_padding = 4 4 6
+launcher_background_id = 0
+launcher_icon_background_id = 4
+launcher_icon_size = 34
+launcher_icon_theme = Adwaita
+launcher_icon_theme_override = 0
+launcher_tooltip = 1
+startup_notifications = 0
+launcher_item_app = /usr/share/troubleshoot/desktop/troubleshooter.desktop
+launcher_item_app = /usr/share/troubleshoot/desktop/apps-menu.desktop
+launcher_item_app = /usr/share/troubleshoot/desktop/files.desktop
+launcher_item_app = /usr/share/troubleshoot/desktop/terminal.desktop
+launcher_item_app = /usr/share/troubleshoot/desktop/browser.desktop
+launcher_item_app = /usr/share/troubleshoot/desktop/editor.desktop
+
+taskbar_mode = single_desktop
+taskbar_padding = 8 0 6
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+taskbar_name = 0
+taskbar_hide_inactive_tasks = 0
+taskbar_hide_different_monitor = 0
+
+task_text = 1
+task_icon = 1
+task_centered = 0
+task_maximum_size = 230 36
+task_padding = 8 4 8
+task_tooltip = 1
+task_font = DejaVu Sans 10
+task_font_color = #f1f5f9 100
+task_icon_asb = 100 0 0
+task_background_id = 3
+task_active_background_id = 2
+task_urgent_background_id = 2
+task_iconified_background_id = 3
+task_iconified_font_color = #94a3b8 100
+mouse_left = toggle_iconify
+mouse_middle = none
+mouse_right = close
+mouse_scroll_up = none
+mouse_scroll_down = none
+
+systray_padding = 6 0 6
+systray_background_id = 0
+systray_sort = ascending
+systray_icon_size = 22
+systray_icon_asb = 100 0 0
+
+battery_tooltip = 1
+battery_low_status = 15
+battery_low_cmd =
+battery_full_cmd =
+bat1_font = DejaVu Sans Bold 10
+bat2_font = DejaVu Sans 8
+battery_font_color = #f1f5f9 100
+battery_padding = 8 0
+battery_background_id = 0
+battery_hide = 101
+
+time1_format = %H:%M
+time2_format = %a %d %b
+time1_font = DejaVu Sans Bold 11
+time2_font = DejaVu Sans 9
+clock_font_color = #f1f5f9 100
+clock_padding = 10 0
+clock_background_id = 0
+clock_tooltip = %A %d %B %Y
+
+tooltip_show_timeout = 0.4
+tooltip_hide_timeout = 0.1
+tooltip_padding = 8 6
+tooltip_background_id = 3
+tooltip_font_color = #f1f5f9 100
+tooltip_font = DejaVu Sans 10

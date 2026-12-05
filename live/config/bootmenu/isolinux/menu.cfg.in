@@ -47,7 +47,7 @@ label safe
 	append @APPEND_SAFE@
 
 label nonvidia
-	menu label Start without ^NVIDIA driver (if it freezes)
+	menu label Start without ^NVIDIA (if it freezes)
 	linux /live/vmlinuz
 	initrd /live/initrd.img
 	append @APPEND@ modprobe.blacklist=nouveau

@@ -559,3 +559,50 @@ class OnlineTests(unittest.TestCase):
         self.assertTrue(self.check("unknown", "default via 10.0.2.2 dev ens3"))
         self.assertFalse(self.check("unknown", ""))
         self.assertFalse(self.check("none", "default via 10.0.2.2 dev ens3"))
+
+
+class NvidiaTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = util.SYS
+        util.SYS = self.tmp.name
+
+    def tearDown(self):
+        util.SYS = self.old
+        self.tmp.cleanup()
+
+    def chip(self, slot, vendor, cls, boot_vga, driver=None):
+        from troubleshoot.checks import graphics  # noqa: F401
+        d = os.path.join(self.tmp.name, "bus", "pci", "devices", slot)
+        os.makedirs(d)
+        for name, value in (("vendor", vendor), ("class", cls), ("boot_vga", boot_vga)):
+            with open(os.path.join(d, name), "w") as f:
+                f.write(value)
+        if driver:
+            target = os.path.join(self.tmp.name, "drivers", driver)
+            os.makedirs(target, exist_ok=True)
+            os.symlink(target, os.path.join(d, "driver"))
+
+    def test_skipped_nvidia_chip_is_explained(self):
+        from troubleshoot.checks import graphics
+        self.chip("0000:00:02.0", "0x8086", "0x030000", "1", "i915")
+        self.chip("0000:01:00.0", "0x10de", "0x030200", "0")
+        chips = graphics.nvidia_chips()
+        self.assertEqual([c["slot"] for c in chips], ["0000:01:00.0"])
+        details, why = graphics.nvidia_note(chips, "boot=live quiet")
+        self.assertIn("not used", details[0])
+        self.assertIn("second, NVIDIA graphics chip", why)
+        _, why = graphics.nvidia_note(chips, "boot=live modprobe.blacklist=nouveau")
+        self.assertIn("switched off for this session", why)
+
+    def test_working_nvidia_driver_needs_no_explanation(self):
+        from troubleshoot.checks import graphics
+        self.chip("0000:01:00.0", "0x10de", "0x030000", "1", "nouveau")
+        details, why = graphics.nvidia_note(graphics.nvidia_chips(), "")
+        self.assertIn("driver nouveau", details[0])
+        self.assertIsNone(why)
+
+    def test_nouveau_failures_reach_the_error_log(self):
+        r = kernel_log.evaluate("nouveau 0000:01:00.0: timer: stalled at ffffffffffffffff\n")
+        self.assertIs(r.status, Status.WARN)
+        self.assertIn("graphics", r.summary)

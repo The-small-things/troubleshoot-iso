@@ -14,6 +14,10 @@ menuentry "Safe mode (use this if the screen stays black)" --class safe --hotkey
 	linux	/live/vmlinuz @APPEND_SAFE@ findiso=${iso_path}
 	initrd	/live/initrd.img
 }
+menuentry "Start without the NVIDIA driver (if it freezes)" --class safe --hotkey=n {
+	linux	/live/vmlinuz @APPEND@ modprobe.blacklist=nouveau findiso=${iso_path}
+	initrd	/live/initrd.img
+}
 if [ "${grub_platform}" = "efi" -a -e /live/memtest.efi ]; then
 	menuentry "Deep memory test (memtest86+)" --class memory --hotkey=m {
 		linux	/live/memtest.efi

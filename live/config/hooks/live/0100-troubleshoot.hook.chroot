@@ -28,8 +28,16 @@ if [ -d /usr/share/plymouth/themes/spinner ]; then
 		cp -n "$f" /usr/share/plymouth/themes/chip/
 	done
 	plymouth-set-default-theme chip
-	update-initramfs -u -k all
 fi
+# Rebuild the initramfs (splash theme, and the rule that keeps nouveau off laptops whose screen runs
+# on another chip; nouveau loads from the initramfs, so the rule must be in there too).
+update-initramfs -u -k all
+for initrd in /boot/initrd.img-*; do
+	lsinitramfs "$initrd" | grep -q 'etc/modprobe.d/troubleshoot-nouveau.conf' || {
+		echo "E: $initrd lacks /etc/modprobe.d/troubleshoot-nouveau.conf" >&2
+		exit 1
+	}
+done
 
 chmod 0755 /usr/local/bin/troubleshoot /usr/local/bin/troubleshoot-session /usr/local/bin/troubleshoot-show \
 	/usr/local/lib/troubleshoot/xsession /usr/local/lib/troubleshoot/desktop

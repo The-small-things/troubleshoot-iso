@@ -89,3 +89,45 @@ class DesktopModeConfigTests(unittest.TestCase):
         folder = os.path.join(self.INC, "root", "Desktop")
         for name in os.listdir(folder):
             self.assertTrue(os.access(os.path.join(folder, name), os.X_OK), name)
+
+
+class NouveauGateTests(unittest.TestCase):
+    """The modprobe rule that skips nouveau when an Intel/AMD chip drives the screen."""
+
+    CONF = os.path.join(ROOT, "live", "config", "includes.chroot", "etc", "modprobe.d", "troubleshoot-nouveau.conf")
+
+    def run_rule(self, devices):
+        import subprocess
+        import tempfile
+        with open(self.CONF) as f:
+            line = next(l for l in f if l.startswith("install nouveau "))
+        script = line.split("/bin/sh -c ", 1)[1].strip()[1:-1]  # the single-quoted command
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, (cls, vendor, boot_vga) in devices.items():
+                d = os.path.join(tmp, name)
+                os.makedirs(d)
+                for fname, value in (("class", cls), ("vendor", vendor), ("boot_vga", boot_vga)):
+                    if value is not None:
+                        with open(os.path.join(d, fname), "w") as f:
+                            f.write(value + "\n")
+            script = script.replace("/sys/bus/pci/devices", tmp).replace(
+                "exec /sbin/modprobe --ignore-install nouveau $CMDLINE_OPTS", "echo LOAD")
+            return subprocess.run(["sh", "-c", script], capture_output=True, text=True).stdout.strip()
+
+    def test_hybrid_laptop_skips_nouveau(self):
+        self.assertEqual(self.run_rule({"0000:00:02.0": ("0x030000", "0x8086", "1"),     # Intel, drives screen
+                                        "0000:01:00.0": ("0x030200", "0x10de", "0")}), "")  # NVIDIA
+
+    def test_nvidia_only_or_nvidia_driving_the_screen_loads_nouveau(self):
+        self.assertEqual(self.run_rule({"0000:01:00.0": ("0x030000", "0x10de", "1")}), "LOAD")
+        self.assertEqual(self.run_rule({"0000:00:02.0": ("0x030000", "0x8086", "0"),
+                                        "0000:01:00.0": ("0x030000", "0x10de", "1")}), "LOAD")
+
+    def test_other_devices_are_ignored(self):
+        self.assertEqual(self.run_rule({"0000:00:1f.3": ("0x040300", "0x8086", None),     # sound
+                                        "0000:01:00.0": ("0x030000", "0x10de", "1")}), "LOAD")
+
+    def test_boot_menus_offer_starting_without_nouveau(self):
+        for rel in (("grub", "grub.cfg.in"), ("isolinux", "menu.cfg.in")):
+            with open(os.path.join(ROOT, "live", "config", "bootmenu", *rel)) as f:
+                self.assertIn("modprobe.blacklist=nouveau", f.read())

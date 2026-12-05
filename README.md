@@ -95,8 +95,14 @@ pictures.
 ### Boot menu and splash
 
 The boot menu (GRUB on UEFI, isolinux on BIOS) shows Chip and plain-language entries: *Start
-the hardware check-up*, *Load into RAM*, *Safe mode*, *Deep memory test*, *Check this USB stick
-for errors*, *BIOS/UEFI settings*, *Restart* and *Power off*.
+the hardware check-up*, *Load into RAM*, *Safe mode*, *Start without the NVIDIA driver*, *Deep
+memory test*, *Check this USB stick for errors*, *BIOS/UEFI settings*, *Restart* and *Power off*.
+
+**NVIDIA graphics:** nouveau, the open-source NVIDIA driver, freezes the start-up on some laptops
+(`nouveau ... timer: stalled at ffffffffffffffff`). On laptops whose screen runs on an Intel or
+AMD chip, the troubleshooter doesn't load nouveau at all, and the graphics test says the NVIDIA
+chip wasn't tested. On a computer with only an NVIDIA chip that still freezes, choose **Start
+without the NVIDIA driver**: the graphical troubleshooter runs without graphics acceleration.
 
 **Load into RAM** copies the whole system (about 2 GB) into memory while it starts. Afterwards
 the welcome screen says *Running from memory*, and you can unplug the USB stick and keep working.

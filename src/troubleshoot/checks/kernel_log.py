@@ -21,7 +21,8 @@ PATTERNS = [
     # Intel CPUs log this every time they briefly hit their limit, e.g. during the stress test; the
     # processor test judges the cooling properly, so here it's only for information.
     ("throttle", Status.INFO, r"temperature above threshold"),
-    ("gpu", Status.WARN, r"GPU HANG|GPU hang|ring \S+ timeout|amdgpu.*(page fault|GPU reset)|NVRM: Xid"),
+    ("gpu", Status.WARN, r"GPU HANG|GPU hang|ring \S+ timeout|amdgpu.*(page fault|GPU reset)|NVRM: Xid"
+                         r"|nouveau .*(timer: stalled|init failed)"),
     ("usb", Status.WARN, r"over-current"),
     # One failed enumeration at start-up is common (internal hubs, card readers); see USB_ENUM_MANY.
     ("usb_enum", Status.INFO, r"device descriptor read/\d+, error|unable to enumerate USB device"),

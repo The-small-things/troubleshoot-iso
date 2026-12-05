@@ -46,6 +46,12 @@ label safe
 	initrd /live/initrd.img
 	append @APPEND_SAFE@
 
+label nonvidia
+	menu label Start without ^NVIDIA (if it freezes)
+	linux /live/vmlinuz
+	initrd /live/initrd.img
+	append @APPEND@ modprobe.blacklist=nouveau
+
 label memtest
 	menu label Deep ^memory test (memtest86+)
 	linux /live/memtest.bin

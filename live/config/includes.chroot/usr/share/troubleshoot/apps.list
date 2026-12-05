@@ -14,6 +14,7 @@ chntpw
 efibootmgr
 os-prober
 clonezilla
+partclone        # Clonezilla's imaging engine (only "recommended", and the ISO skips recommends)
 nwipe
 
 # Games

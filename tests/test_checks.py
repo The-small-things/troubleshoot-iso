@@ -606,3 +606,42 @@ class NvidiaTests(unittest.TestCase):
         r = kernel_log.evaluate("nouveau 0000:01:00.0: timer: stalled at ffffffffffffffff\n")
         self.assertIs(r.status, Status.WARN)
         self.assertIn("graphics", r.summary)
+
+
+class WifiStateTests(unittest.TestCase):
+    def setUp(self):
+        self.old = util.run
+
+    def tearDown(self):
+        util.run = self.old
+
+    def state(self, rfkill, devices):
+        def run(cmd, **kw):
+            out = rfkill if cmd[0] == "rfkill" else devices if cmd[0] == "nmcli" else ""
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+        util.run = run
+        return apps.wifi_state()
+
+    def test_states(self):
+        self.assertEqual(self.state("wlan unblocked\n", "ethernet:connected\nwifi:disconnected\n"), "ok")
+        self.assertEqual(self.state("wlan blocked\n", "wifi:unavailable\n"), "blocked")
+        self.assertEqual(self.state("wlan unblocked\n", "wifi:unavailable\n"), "unavailable")
+        self.assertEqual(self.state("", "ethernet:connected\n"), "none")
+
+
+class NetworkManagerWifiTests(unittest.TestCase):
+    def test_wifi_backend_is_installed(self):
+        # NetworkManager only "recommends" wpasupplicant and the ISO skips recommends; without it
+        # the Wi-Fi page finds no networks although the adapter works.
+        path = os.path.join(os.path.dirname(__file__), "..", "live", "config", "package-lists",
+                            "troubleshoot.list.chroot")
+        with open(path) as f:
+            packages = {l.strip() for l in f if l.strip() and not l.startswith("#")}
+        self.assertIn("wpasupplicant", packages)
+
+    def test_clonezilla_has_its_imaging_engine(self):
+        path = os.path.join(os.path.dirname(__file__), "..", "live", "config", "includes.chroot", "usr", "share",
+                            "troubleshoot", "apps.list")
+        with open(path) as f:
+            apps_list = {l.split("#")[0].strip() for l in f}
+        self.assertIn("partclone", apps_list)

@@ -84,14 +84,15 @@ class WifiPage(tk.Frame):
 
         def work():
             if not apps.which("nmcli"):
-                return None, False
-            return apps.wifi_networks(), apps.online()
+                return None, False, "ok"
+            nets = apps.wifi_networks()
+            return nets, apps.online(), apps.wifi_state() if nets == [] else "ok"
         threading.Thread(target=lambda: self._done(*work()), daemon=True).start()
 
-    def _done(self, nets, online):
-        self.after(0, lambda: self.show(nets, online))
+    def _done(self, nets, online, state="ok"):
+        self.after(0, lambda: self.show(nets, online, state))
 
-    def show(self, nets, online):
+    def show(self, nets, online, state="ok"):
         if not self.winfo_exists():
             return
         if nets is None:
@@ -99,8 +100,13 @@ class WifiPage(tk.Frame):
                                   fg=T.BAD)
             return
         msg = "You're online! " if online else "Not connected yet. Plugging in a network cable also works. "
-        self.status.configure(text=msg + ("Pick a network:" if nets else "No Wi-Fi networks found."),
-                              fg=T.GOOD if online else T.MUTED)
+        empty = {"none": "No Wi-Fi adapter is working on this computer (the Network adapters test says more).",
+                 "blocked": "Wi-Fi is switched off by a key, a switch on the laptop, or a BIOS setting. Turn it on "
+                            "and press Scan again.",
+                 "unavailable": "The Wi-Fi adapter isn't ready. Press Scan again in a few seconds; if it stays like "
+                                "this, use a network cable."}.get(state, "No Wi-Fi networks found.")
+        self.status.configure(text=msg + ("Pick a network:" if nets else empty),
+                              fg=T.GOOD if online else (T.MUTED if nets or state == "ok" else T.WARN))
         for n in nets:
             bars = "▂▄▆█"[: max(1, min(4, n["signal"] // 25 + 1))]
             label = f"{bars}   {n['ssid']}" + ("   (password)" if n["secure"] else "   (open)") + ("   ✔ connected" if n["connected"] else "")

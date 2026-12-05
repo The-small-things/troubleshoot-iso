@@ -70,6 +70,12 @@ the computer's drives, so you can copy files off one before it's repaired or rep
 back, click **Chip** in the taskbar or **Back to Chip** on the desktop: the troubleshooter returns
 exactly where you left it, test results included. Apps you opened stay open.
 
+Desktop mode also works **while the automatic tests run** (the Desktop button on the test screen,
+or **D**): a small card in the corner shows which test is running, and when they're all done it
+says so with a **See the results** button, instead of jumping in front of what you're doing. The
+computer is slower during the processor stress test, and if open apps use a lot of memory the
+memory test may stop early (it then says so; it doesn't count as a fault).
+
 ### Open-source games and apps
 
 **Games & apps** (on the welcome screen, or press **G**) also has real open-source software.

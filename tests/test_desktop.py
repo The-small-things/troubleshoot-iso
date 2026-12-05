@@ -80,6 +80,34 @@ class AppDesktopModeTests(unittest.TestCase):
         self.assertEqual(self.app.root.state(), "normal")
         self.assertIs(self.app.page, page)  # back exactly where it was
 
+    def test_during_the_tests_a_corner_card_shows_progress_then_the_results(self):
+        from troubleshoot import catalog
+        from troubleshoot.model import Result, Status
+        a = self.app
+        a.profile = catalog.PROFILES["quick"]
+        a.plan = catalog.plan(a.profile, {"kernel_log"})
+        a.results, a.idx = [], 0
+        a.run_page = self.G.RunPage(a.root, a)
+        a.show(a.run_page)
+        a.run_page.title.configure(text="Hardware error log")
+        a.run_page.overall.configure(text="Automatic test 1 of 1")
+        a.desktop_mode()
+        self.assertIsNotNone(a.notice)
+        a.watch_desktop()
+        self.assertEqual(a.notice.head.cget("text"), "Hardware error log")
+        self.assertEqual(a.notice.button.cget("text"), "Show tests")
+        # The tests finish while the desktop is open: results wait behind it, the card says so.
+        a.results = [Result("kernel_log", "Hardware error log", Status.PASS, "ok")]
+        a.results_page()
+        self.assertEqual(a.root.state(), "withdrawn")
+        a.watch_desktop()
+        self.assertIn("All tests are done", a.notice.head.cget("text"))
+        self.assertEqual(a.notice.button.cget("text"), "See the results")
+        a.notice.button.invoke()
+        self.assertIsNone(a.notice)
+        self.assertEqual(a.root.state(), "normal")
+        self.assertIsInstance(a.page, self.G.ResultsPage)
+
     def test_a_desktop_that_fails_to_start_keeps_the_app_visible(self):
         desktop.start = lambda: "The desktop couldn't start: tint2 missing"
         shown = []

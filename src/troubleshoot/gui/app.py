@@ -17,6 +17,7 @@ from . import theme as T
 from .apps_page import AppsPage, WifiPage
 from .audio import AudioTest
 from .battery_meter import BatteryMeter
+from .desktop_notice import DesktopNotice
 from .keyboard import KeyboardTest
 from .mascot import Bubble, Mascot, Pulse
 from .picker import GamePicker
@@ -54,6 +55,7 @@ class App:
         self.fast = fast
         self.windowed = windowed
         self.in_desktop = False
+        self.notice: DesktopNotice | None = None
         self.root = tk.Tk(className="troubleshoot")
         self.root.title("Hardware Troubleshooter")
         T.setup(self.root)
@@ -101,7 +103,8 @@ class App:
             self.player.music(None)
             self.topbar.place_forget()
         else:
-            self.player.music("arcade" if getattr(frame, "is_game", False) else "chill")
+            if not self.in_desktop:  # the desktop is quiet; music resumes when the app comes back
+                self.player.music(self.page_music())
             self.topbar.place(relx=1.0, x=-T.px(0.5), y=T.px(0.4), anchor="ne")
             self.topbar.lift()
 
@@ -250,7 +253,8 @@ class App:
     # --- desktop mode ------------------------------------------------------------------------
     def desktop_mode(self):
         """Hide the troubleshooter and show a desktop (taskbar, apps menu, icons). Its
-        "Back to Chip" icon brings this window back with everything as it was."""
+        "Back to Chip" icon brings this window back with everything as it was. During the automatic
+        tests a small card in the corner shows their progress, and when they're done."""
         err = desktop.start()
         if err:
             messagebox.showerror("Desktop", err, parent=self.root)
@@ -258,24 +262,42 @@ class App:
         self.player.music(None)
         self.in_desktop = True
         self.root.withdraw()
+        if isinstance(self.page, RunPage):
+            self.notice = DesktopNotice(self.root, self.leave_desktop)
         self.root.after(500, self.watch_desktop)
 
     def watch_desktop(self):
+        if not self.in_desktop:
+            return
         if desktop.show_requested():
             self.leave_desktop()
-        else:
-            self.root.after(400, self.watch_desktop)
+            return
+        if self.notice is not None:
+            if isinstance(self.page, RunPage):
+                self.notice.update_status(self.page.title.cget("text") or "Testing…",
+                                          self.page.overall.cget("text"), done=False)
+            elif isinstance(self.page, ResultsPage):
+                self.notice.update_status("✔  All tests are done!", "Chip has your results.", done=True)
+        self.root.after(400, self.watch_desktop)
 
     def leave_desktop(self):
         desktop.stop()
         self.in_desktop = False
+        if self.notice is not None:
+            self.notice.destroy()
+            self.notice = None
         self.root.deiconify()
         if not self.windowed:
             self.root.attributes("-fullscreen", True)
         self.root.lift()
         self.root.focus_force()
         if not self.player.quiet:
-            self.player.music("arcade" if getattr(self.page, "is_game", False) else "chill")
+            self.player.music(self.page_music())
+
+    def page_music(self) -> str:
+        page = self.page
+        playing = getattr(page, "is_game", False) or (isinstance(page, RunPage) and page.game is not None)
+        return "arcade" if playing else "chill"
 
     def open_browser(self, back):
         """Open the web browser; without a network, offer Wi-Fi first (``back`` is where to return)."""
@@ -391,7 +413,8 @@ class App:
 
     def next(self):
         if self.idx >= len(self.plan):
-            if self.run_page is not None and self.run_page.winfo_exists() and self.run_page.game is not None:
+            if (not self.in_desktop and self.run_page is not None and self.run_page.winfo_exists()
+                    and self.run_page.game is not None):
                 return self.run_page.all_done(self.results_page)  # don't interrupt a game
             return self.results_page()
         spec, params = self.plan[self.idx]
@@ -416,7 +439,8 @@ class App:
         status = report.verdict(self.results)[0]
         self.player.music(None)
         sound.sfx({Status.PASS: "result_pass", Status.FAIL: "result_fail"}.get(status, "result_warn"))
-        self.root.after(1800, lambda: isinstance(self.page, ResultsPage) and self.player.music("chill"))
+        self.root.after(1800, lambda: isinstance(self.page, ResultsPage) and not self.in_desktop
+                        and self.player.music("chill"))
 
 
 class RunPage(tk.Frame):
@@ -475,6 +499,9 @@ class RunPage(tk.Frame):
         self.games_btn.pack(side="right", padx=(T.px(0.5), 0))
         self.log_btn = T.button(btns, "Test log", self.show_log, "secondary", "small", takefocus=0)
         self.log_btn.pack(side="right")
+        if desktop.available():  # use the computer while the tests run
+            T.button(btns, "Desktop  (D)", app.desktop_mode, "secondary", "small", takefocus=0).pack(
+                side="right", padx=(0, T.px(0.5)))
         self.done_banner = tk.Frame(right, bg=T.GOOD)
         self.content = tk.Frame(right, bg=T.BG)
         self.content.pack(fill="both", expand=True)
@@ -543,11 +570,15 @@ class RunPage(tk.Frame):
         self.set_skip_keys(True)
 
     def set_skip_keys(self, on: bool):
-        for k in ("<KeyPress-s>", "<KeyPress-S>"):
+        """S skips the test, D opens the desktop - except while playing (WASD are game keys)."""
+        keys = {"s": self.skip, "S": self.skip}
+        if desktop.available():
+            keys.update(d=self.app.desktop_mode, D=self.app.desktop_mode)
+        for k, fn in keys.items():
             if on:
-                self.app.root.bind(k, lambda e: self.skip())
+                self.app.root.bind(f"<KeyPress-{k}>", lambda e, fn=fn: fn())
             else:
-                self.app.root.unbind(k)
+                self.app.root.unbind(f"<KeyPress-{k}>")
 
     def all_done(self, show_results):
         """Tests finished while a game is open: offer the results instead of switching away."""
